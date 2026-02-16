@@ -58,7 +58,7 @@ function Home() {
       <nav className="navbar">
   <div className="navbar-brand">
     <img
-      src="https://scontent.fmnl17-5.fna.fbcdn.net/v/t39.30808-6/337373892_1312007579665434_6534527141289180400_n.jpg?_nc_cat=102&ccb=1-7&_nc_sid=6ee11a&_nc_eui2=AeErd_JFE_r4WzfvzLPxIOe23SoDzWYokyvdKgPNZiiTK8xx-kGCm2vNuHOAFqo_aaFwwYd27abLVMbw7fGR60ge&_nc_ohc=rNtFSdjGBpoQ7kNvwG2rnid&_nc_oc=Adm0H9jhrgJChYWUjaIKZq1CPqOHE3iNhySFStezT6kUob-XNVe10QTCbMIkNFobifI&_nc_zt=23&_nc_ht=scontent.fmnl17-5.fna&_nc_gid=SvVsQEitNG76BRJO5t7oQA&oh=00_AfkbxTmkKLYnzp8X__J-aaxAY2I2ju5VTdQXoywoao1xCw&oe=6943878A"
+      src="https://tse2.mm.bing.net/th/id/OIP.nNouhP88L_-rHvEUor5cKQHaHa?rs=1&pid=ImgDetMain&o=7&rm=3"
       alt="Andys & Caturra Logo"
       className="navbar-logo"
     />

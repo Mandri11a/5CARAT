@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken'); // ADD THIS - require jwt
 const User = require('../models/User');
-const logger = require('../middleware/logger'); // ADD THIS LINE
+const logger = require('../middleware/logger');
 
 // Register new user
 router.post('/register', async (req, res) => {
@@ -43,7 +44,6 @@ router.post('/register', async (req, res) => {
 
     const newUser = await user.save();
     
-    // LOG THE ACTION - ADD THIS
     if (req.ip) {
       await logger.userRegistered(newUser, req.ip);
     }
@@ -57,7 +57,7 @@ router.post('/register', async (req, res) => {
         name: `${newUser.first_name} ${newUser.last_name}`,
         role: newUser.user_role,
         phone: newUser.number,
-        address: newUser.address // ADD THIS
+        address: newUser.address
       }
     });
   } catch (err) {
@@ -65,7 +65,8 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// Login user
+// Login user - UPDATED WITH JWT TOKEN
+// Login user - UPDATED WITH JWT TOKEN
 router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -85,13 +86,30 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     
-    // LOG THE ACTION - ADD THIS
+    console.log('JWT_SECRET from env:', process.env.JWT_SECRET); // ADD THIS - verify secret is loaded
+    
+    // GENERATE JWT TOKEN
+    const token = jwt.sign(
+      { 
+        id: user._id, 
+        username: user.username,
+        role: user.user_role 
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    
+    console.log('Generated token:', token); // ADD THIS - verify token is created
+    
+    // LOG THE ACTION
     if (req.ip) {
       await logger.userLoggedIn(user, req.ip);
     }
     
+    // RETURN TOKEN ALONG WITH USER DATA
     res.json({
       message: 'Login successful',
+      token: token,
       user: {
         id: user._id,
         username: user.username,
@@ -99,13 +117,16 @@ router.post('/login', async (req, res) => {
         name: `${user.first_name} ${user.last_name}`,
         role: user.user_role,
         phone: user.number,
-        address: user.address // ADD THIS
+        address: user.address
       }
     });
   } catch (err) {
+    console.error('Login error:', err); // ADD THIS
     res.status(500).json({ message: err.message });
   }
 });
+
+// ... rest of your routes remain the same ...
 
 // Get all users (for testing - should be admin only in production)
 router.get('/', async (req, res) => {

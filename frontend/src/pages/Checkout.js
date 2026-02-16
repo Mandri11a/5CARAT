@@ -33,21 +33,23 @@ function Checkout() {
   }, [cart]);
 
   // Check if user is logged in
-  useEffect(() => {
-    const userData = localStorage.getItem('user');
-    if (!userData) {
-      alert('Please login to checkout!');
-      navigate('/login');
-      return;
-    }
-    const parsedUser = JSON.parse(userData);
-    setUser(parsedUser);
+useEffect(() => {
+  const userData = localStorage.getItem('user');
+  const token = localStorage.getItem('token'); // Check for token too
+  
+  if (!userData || !token) { // Check both user data AND token
+    alert('Please login to checkout!');
+    navigate('/login');
+    return;
+  }
+  
+  const parsedUser = JSON.parse(userData);
+  setUser(parsedUser);
 
-    if (parsedUser.address) {
-      setFormData(prev => ({ ...prev, deliveryAddress: parsedUser.address }));
-    }
-  }, [navigate]);
-
+  if (parsedUser.address) {
+    setFormData(prev => ({ ...prev, deliveryAddress: parsedUser.address }));
+  }
+}, [navigate]);
   // Handle form input changes
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -72,43 +74,72 @@ function Checkout() {
   const formatPrice = (price) => `₱${parseFloat(price).toFixed(2)}`;
 
   // Place order handler
-  const handlePlaceOrder = async () => {
-    if (cart.length === 0) {
-      setError('Your cart is empty!');
+const handlePlaceOrder = async () => {
+  if (cart.length === 0) {
+    setError('Your cart is empty!');
+    return;
+  }
+  if (!formData.deliveryAddress.trim()) {
+    setError('Delivery address is required');
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setError('');
+    
+    const token = localStorage.getItem('token');
+    const userData = JSON.parse(localStorage.getItem('user')); // Get user data
+    
+    if (!token) {
+      setError('No token found. Please login again.');
+      navigate('/login');
       return;
     }
-    if (!formData.deliveryAddress.trim()) {
-      setError('Delivery address is required');
+
+    if (!userData) {
+      setError('User data not found. Please login again.');
+      navigate('/login');
       return;
     }
 
-    try {
-      setLoading(true);
-      setError('');
-      const userData = JSON.parse(localStorage.getItem('user'));
+    const orderData = {
+      items: cart.map(item => ({ 
+        foodId: item.foodId, 
+        quantity: item.quantity,
+        price: item.price,
+        name: item.name 
+      })),
+      paymentMethod: formData.paymentMethod,
+      deliveryAddress: formData.deliveryAddress,
+      specialInstructions: formData.specialInstructions,
+      // Add user information that the Order model requires
+      userName: userData.name || `${userData.first_name} ${userData.last_name}`,
+      userEmail: userData.email,
+      userId: userData.id || userData._id
+    };
 
-      const orderData = {
-        items: cart.map(item => ({ foodId: item.foodId, quantity: item.quantity })),
-        paymentMethod: formData.paymentMethod,
-        deliveryAddress: formData.deliveryAddress,
-        specialInstructions: formData.specialInstructions
-      };
+    console.log('Sending order data:', orderData); // Debug
 
-      const res = await axios.post('/api/orders', orderData, {
-        headers: { 'x-user-data': JSON.stringify(userData) }
-      });
+    const res = await axios.post('/api/orders', orderData, {
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
 
-      setOrderPlaced(true);
-      setOrderDetails(res.data.order);
-      localStorage.removeItem('cart');
-      setCart([]);
-    } catch (err) {
-      console.error('Order error:', err);
-      setError(err.response?.data?.message || 'Failed to place order. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    setOrderPlaced(true);
+    setOrderDetails(res.data.order);
+    localStorage.removeItem('cart');
+    setCart([]);
+  } catch (err) {
+    console.error('Order error:', err);
+    console.error('Error response:', err.response?.data);
+    setError(err.response?.data?.message || 'Failed to place order. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   if (!user) return <div className="loading">Loading...</div>;
 

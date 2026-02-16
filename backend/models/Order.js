@@ -30,11 +30,11 @@ const orderSchema = new mongoose.Schema({
   },
   userName: {
     type: String,
-    required: true
+    required: false
   },
   userEmail: {
     type: String,
-    required: true
+    required: false
   },
   userPhone: {
     type: String,

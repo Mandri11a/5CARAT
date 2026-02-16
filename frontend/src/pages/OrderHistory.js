@@ -9,7 +9,7 @@ function OrderHistory() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(''); // ✅ Success state
+  const [success, setSuccess] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [filterStatus, setFilterStatus] = useState('all');
 
@@ -24,12 +24,19 @@ function OrderHistory() {
 
   useEffect(() => {
     checkUser();
-    fetchOrders();
-  }, [filterStatus]);
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchOrders();
+    }
+  }, [filterStatus, user]);
 
   const checkUser = () => {
     const userData = localStorage.getItem('user');
-    if (!userData) {
+    const token = localStorage.getItem('token'); // Check for token too
+    
+    if (!userData || !token) { // Make sure both exist
       navigate('/login');
       return;
     }
@@ -39,14 +46,36 @@ function OrderHistory() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const userData = JSON.parse(localStorage.getItem('user'));
+      setError('');
+      
+      const token = localStorage.getItem('token'); // Get token from localStorage
+      
+      if (!token) {
+        setError('No authentication token found. Please login again.');
+        navigate('/login');
+        return;
+      }
+
       const res = await axios.get('/api/orders/my-orders', {
-        headers: { 'x-user-data': JSON.stringify(userData) }
+        headers: { 
+          'Authorization': `Bearer ${token}` // Use Authorization header with Bearer token
+        }
       });
+      
       setOrders(res.data);
     } catch (err) {
-      console.error(err);
-      setError('Failed to load orders');
+      console.error('Fetch orders error:', err);
+      console.error('Error response:', err.response?.data);
+      
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        // Token is invalid or expired
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setError('Your session has expired. Please login again.');
+        setTimeout(() => navigate('/login'), 2000);
+      } else {
+        setError(err.response?.data?.message || 'Failed to load orders');
+      }
     } finally {
       setLoading(false);
     }
@@ -81,11 +110,31 @@ function OrderHistory() {
     return colors[status] || '#A0AEC0';
   };
 
-  // ✅ Updated handleReorder with success message
   const handleReorder = (order) => {
     if (!window.confirm('Add all items from this order to cart?')) return;
-    setSuccess('Order Placed Successfully!');
-    setTimeout(() => setSuccess(''), 4000); // Hide after 4 seconds
+    
+    // Get existing cart or create new one
+    const existingCart = JSON.parse(localStorage.getItem('cart')) || [];
+    
+    // Add items from order to cart
+    order.items.forEach(item => {
+      const existingItem = existingCart.find(cartItem => cartItem.foodId === item.foodId);
+      if (existingItem) {
+        existingItem.quantity += item.quantity;
+      } else {
+        existingCart.push({
+          foodId: item.foodId,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          image: item.image
+        });
+      }
+    });
+    
+    localStorage.setItem('cart', JSON.stringify(existingCart));
+    setSuccess('Items added to cart successfully!');
+    setTimeout(() => setSuccess(''), 4000);
   };
 
   const calculateTotalItems = (order) => order.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -94,7 +143,6 @@ function OrderHistory() {
 
   return (
     <div className="order-history-container">
-
       <header className="order-history-header">
         <button onClick={() => navigate('/')} className="back-btn-oh">← Back to Home</button>
         <h1>My Orders</h1>
@@ -104,13 +152,13 @@ function OrderHistory() {
       </header>
 
       <div className="order-history-content">
-        {/* ✅ Error Alert */}
+        {/* Error Alert */}
         {error && <div className="alert error">
           {error}
           <button className="alert-close" onClick={() => setError('')}>×</button>
         </div>}
 
-        {/* ✅ Success Alert */}
+        {/* Success Alert */}
         {success && <div className="alert success">
           {success}
           <button className="alert-close" onClick={() => setSuccess('')}>×</button>
@@ -128,7 +176,7 @@ function OrderHistory() {
           </div>
           <div className="stat-card">
             <h3>Total Spent</h3>
-            <div className="stat-number">{formatPrice(orders.reduce((sum, order) => sum + order.total, 0))}</div>
+            <div className="stat-number">{formatPrice(orders.reduce((sum, order) => sum + (order.total || 0), 0))}</div>
           </div>
         </div>
 
@@ -233,7 +281,7 @@ function OrderHistory() {
               </div>
             </div>
             <div className="modal-footer">
-
+              {/* You can add footer content here */}
             </div>
           </div>
         </div>

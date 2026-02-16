@@ -1,17 +1,20 @@
-const jwt = require('jsonwebtoken'); // We'll add JWT later, but for now...
+const jwt = require("jsonwebtoken");
 
-// Simple admin check (using localStorage data for now)
-const requireAdmin = (req, res, next) => {
-  // In a real app, you'd get this from JWT token
-  const userRole = req.headers['x-user-role']; // We'll send this from frontend
-  
-  if (userRole !== 'admin') {
-    return res.status(403).json({ 
-      message: 'Access denied. Admin privileges required.' 
-    });
+const verifyToken = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(403).json({ message: "Access denied" });
   }
-  
-  next();
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+    if (err) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+    req.user = decoded;
+    next();
+  });
 };
 
-module.exports = { requireAdmin };
+module.exports = verifyToken;

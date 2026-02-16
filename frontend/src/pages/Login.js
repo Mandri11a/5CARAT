@@ -14,21 +14,28 @@ function Login() {
     setError('');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
 
-    try {
-      const res = await axios.post('/api/users/login', formData);
-      localStorage.setItem('user', JSON.stringify(res.data.user));
-      navigate('/');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  try {
+    const res = await axios.post('/api/users/login', formData);
+    
+    console.log('Login response:', res.data); // ADD THIS - see what the backend returns
+    
+    // Store both user data AND token
+    localStorage.setItem('user', JSON.stringify(res.data.user));
+    localStorage.setItem('token', res.data.token); // Store the token
+    
+    navigate('/');
+  } catch (err) {
+    console.error('Login error:', err.response?.data); // ADD THIS
+    setError(err.response?.data?.message || 'Login failed. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="auth-container">

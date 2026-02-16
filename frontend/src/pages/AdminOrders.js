@@ -29,12 +29,19 @@ function AdminOrders() {
 
   useEffect(() => {
     checkAdminAccess();
-    fetchOrders();
-  }, [filterStatus]);
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchOrders();
+    }
+  }, [filterStatus, user]);
 
   const checkAdminAccess = () => {
     const userData = localStorage.getItem('user');
-    if (!userData) {
+    const token = localStorage.getItem('token'); // Check for token
+    
+    if (!userData || !token) {
       navigate('/login');
       return;
     }
@@ -51,11 +58,17 @@ function AdminOrders() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const userData = JSON.parse(localStorage.getItem('user'));
+      const token = localStorage.getItem('token'); // Get token
+      
+      if (!token) {
+        console.error('No token found');
+        navigate('/login');
+        return;
+      }
       
       const res = await axios.get('/api/orders/all', {
         headers: {
-          'x-user-data': JSON.stringify(userData)
+          'Authorization': `Bearer ${token}` // Use Authorization header
         }
       });
       
@@ -63,8 +76,51 @@ function AdminOrders() {
       calculateStats(res.data);
     } catch (err) {
       console.error('Error fetching orders:', err);
+      
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        alert('Your session has expired. Please login again.');
+        navigate('/login');
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStatusUpdate = async (orderId, newStatus) => {
+    if (!window.confirm(`Change order status to "${newStatus}"?`)) return;
+    
+    try {
+      const token = localStorage.getItem('token'); // Get token
+      
+      if (!token) {
+        alert('Your session has expired. Please login again.');
+        navigate('/login');
+        return;
+      }
+      
+      await axios.put(`/api/orders/${orderId}/status`, 
+        { status: newStatus },
+        {
+          headers: {
+            'Authorization': `Bearer ${token}` // Use Authorization header
+          }
+        }
+      );
+      
+      fetchOrders(); // Refresh orders
+    } catch (err) {
+      console.error('Error updating status:', err);
+      
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        alert('Your session has expired. Please login again.');
+        navigate('/login');
+      } else {
+        alert('Failed to update order status');
+      }
     }
   };
 
@@ -78,43 +134,19 @@ function AdminOrders() {
       cancelled: ordersData.filter(o => o.status === 'cancelled').length,
       revenue: ordersData
         .filter(o => o.status === 'completed')
-        .reduce((sum, order) => sum + order.total, 0)
+        .reduce((sum, order) => sum + (order.total || 0), 0)
     };
     
     setStats(stats);
-  };
-
-  const handleStatusUpdate = async (orderId, newStatus) => {
-    if (!window.confirm(`Change order status to "${newStatus}"?`)) return;
-    
-    try {
-      const userData = JSON.parse(localStorage.getItem('user'));
-      
-      await axios.put(`/api/orders/${orderId}/status`, 
-        { status: newStatus },
-        {
-          headers: {
-            'x-user-data': JSON.stringify(userData)
-          }
-        }
-      );
-      
-      fetchOrders(); // Refresh orders
-    } catch (err) {
-      console.error('Error updating status:', err);
-      alert('Failed to update order status');
-    }
   };
 
   const filteredOrders = filterStatus === 'all' 
     ? orders 
     : orders.filter(order => order.status === filterStatus);
 
-    const formatPrice = (price) => {
-      return `₱${parseFloat(price).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
-    };
-    
-    
+  const formatPrice = (price) => {
+    return `₱${parseFloat(price || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  };
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -317,10 +349,12 @@ function AdminOrders() {
           <h3>Quick Status Updates</h3>
           <div className="quick-buttons">
             <button 
-              onClick={() => {
+              onClick={async () => {
                 const pendingOrders = orders.filter(o => o.status === 'pending');
                 if (pendingOrders.length > 0 && window.confirm(`Mark all ${pendingOrders.length} pending orders as preparing?`)) {
-                  pendingOrders.forEach(order => handleStatusUpdate(order._id, 'preparing'));
+                  for (const order of pendingOrders) {
+                    await handleStatusUpdate(order._id, 'preparing');
+                  }
                 }
               }}
               className="quick-btn preparing"
@@ -329,10 +363,12 @@ function AdminOrders() {
               Mark All Pending → Preparing
             </button>
             <button 
-              onClick={() => {
+              onClick={async () => {
                 const preparingOrders = orders.filter(o => o.status === 'preparing');
                 if (preparingOrders.length > 0 && window.confirm(`Mark all ${preparingOrders.length} preparing orders as out for delivery?`)) {
-                  preparingOrders.forEach(order => handleStatusUpdate(order._id, 'out_for_delivery'));
+                  for (const order of preparingOrders) {
+                    await handleStatusUpdate(order._id, 'out_for_delivery');
+                  }
                 }
               }}
               className="quick-btn delivery"

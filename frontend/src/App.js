@@ -10,6 +10,7 @@ import FoodManagement from './pages/FoodManagement';
 import Checkout from './pages/Checkout'; 
 import OrderHistory from './pages/OrderHistory';
 import AdminOrders from './pages/AdminOrders';
+import AdminOrderDetails from './pages/AdminOrderDetails';
 import AdminLogs from './pages/AdminLogs';
 import AboutUs from './pages/AboutUs';
 import './App.css';
@@ -28,6 +29,7 @@ function App() {
         <Route path="/checkout" element={<Checkout />} /> {/* Add this */}
         <Route path="/orders" element={<OrderHistory />} />
         <Route path="/admin/orders" element={<AdminOrders />} />
+        <Route path="/admin/orders/:id" element={<AdminOrderDetails />} />
         <Route path="/admin/logs" element={<AdminLogs />} />
         <Route path="/aboutus" element={<AboutUs />} />
       </Routes>
